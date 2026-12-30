@@ -20,10 +20,10 @@ export function makeStone(team, x, y) {
   };
 }
 
-const FRICTION = 46;          // px/s^2 baseline deceleration on pebbled ice
-const SWEEP_FRICTION = 24;    // sweeping melts a film of water: stone runs farther
-const CURL = 26;              // lateral acceleration from rotation at full spin
-const RESTITUTION = 0.92;     // granite-on-granite is lively
+export const FRICTION = 46;          // px/s^2 baseline deceleration on pebbled ice
+export const SWEEP_FRICTION = 33;    // sweeping melts a film of water: stone runs farther
+export const CURL = 26;              // lateral acceleration from rotation at full spin
+const RESTITUTION = 0.9;             // granite-on-granite is lively, not bouncy
 
 // Advance every stone by dt seconds. `sweeping` applies to the delivered stone.
 export function stepPhysics(stones, dt, sweeping, events) {
@@ -39,11 +39,12 @@ export function stepPhysics(stones, dt, sweeping, events) {
       const dec = (sweeping && isDelivered) ? SWEEP_FRICTION : FRICTION;
       // Curl: a rotating stone curves toward its spin side, more as it slows.
       const curlAmt = st.spin * CURL * Math.min(1, 90 / (sp + 40));
-      const straighten = (sweeping && isDelivered) ? 0.35 : 1;
+      const straighten = (sweeping && isDelivered) ? 0.3 : 1;
       st.vx += (-uy * curlAmt * straighten - ux * dec) * h;
       st.vy += (ux * curlAmt * straighten - uy * dec) * h;
       const nsp = Math.hypot(st.vx, st.vy);
-      if (nsp < 4 && sp < 26) { st.vx = st.vy = 0; st.moving = false; }
+      if (nsp < 6) { st.vx = st.vy = 0; st.moving = false; }
+      st.spin *= Math.exp(-0.025 * h);   // rotation bleeds off very slowly
       st.x += st.vx * h; st.y += st.vy * h;
       st.angle += st.spin * h * 1.6;
       if (sweeping && isDelivered) st.swept += h;
@@ -52,7 +53,7 @@ export function stepPhysics(stones, dt, sweeping, events) {
   }
   for (const st of stones) {
     if (st.out) continue;
-    if (st.moving && (st.trail.length === 0 ||
+    if (!st.noTrail && st.moving && (st.trail.length === 0 ||
         Math.hypot(st.x - st.trail[st.trail.length - 1].x, st.y - st.trail[st.trail.length - 1].y) > 14)) {
       st.trail.push({ x: st.x, y: st.y, swept: sweeping && st === stones.delivered });
       if (st.trail.length > 90) st.trail.shift();
@@ -124,4 +125,10 @@ export function scoreEnd(stones) {
 // Speed needed for a stone to travel `dist` pixels and stop there (no sweep).
 export function speedForDistance(dist) {
   return Math.sqrt(2 * FRICTION * Math.max(0, dist));
+}
+
+// Where a stone sliding at `speed` would come to rest, in travel distance.
+export function restDistance(speed, sweeping = false) {
+  const dec = sweeping ? SWEEP_FRICTION : FRICTION;
+  return speed * speed / (2 * dec);
 }

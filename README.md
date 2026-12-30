@@ -8,17 +8,30 @@
 You skip EMBER (orange) against the CPU's FROST (blue) over 4 ends, 8 stones
 each per end, alternating deliveries with the hammer throwing last.
 
-- 🎯 Mouse aims, A/D sets the curl, hold & release SPACE for weight
-- 🧹 Sweep with mouse/S while the stone slides: it runs farther and straighter,
-  leaving a bright brush trail on the ice
-- 🥌 Real stone physics: friction, curl that bites as the stone slows,
-  granite collisions, hog-line and back-line rules
-- 🧠 A thinking opponent: Frost draws, guards, freezes and takes out your
-  shot stone, with human-like error
-- 🏠 Proper scoring — only the closest stone counts, hammer passes to the
-  team that didn't score
-- 🔊 Fully synthesized sound (granite clicks, brush swish, delivery rumble),
-  no audio files, no network requests, no libraries
+- 🎯 Mouse aims with a live curl prediction and resting ghost; A/D sets the
+  curl, hold & release SPACE (or the mouse) for weight on a zoned meter
+  (hogged / guard / house / takeout, with a button tick)
+- 🧹 Sweep with mouse/S while the stone slides: it runs farther and
+  straighter, brushes scrubbing and ice spraying — Frost sweeps its own
+  stones too when they look light
+- 🥌 Real stone physics at a fixed 120 Hz step: friction, curl that bites
+  as the stone slows, granite collisions with shockwave rings and screen
+  shake, hog-line, back-line and free-guard-zone rules (guards are
+  protected for the first five stones of an end)
+- 🧠 A skip that thinks: Frost builds a menu of candidate shots — draws,
+  centre and corner guards, freezes, hit-and-rolls, peels and takeouts at
+  two weights — simulates every one on a clone of the sheet, scores the
+  position each would leave (discounting early points it cannot yet
+  defend), and plays the best, with human execution error. It telegraphs
+  the shot while it reads the house
+- 🏠 Proper scoring — only the closest stone counts (gold-ringed), hammer
+  passes to the team that didn't score
+- 🎨 A floodlit sheet under animated aurora: pebbled ice with aurora
+  reflections, bevelled granite, brush trails that melt away, glass
+  scoreboard with stones-remaining pips
+- 🔊 Fully synthesized sound (granite clicks panned by impact, brush
+  swish, delivery whoosh, charging tone, hog buzzer, chimes), no audio
+  files, no network requests, no libraries
 
 ## Run it
 

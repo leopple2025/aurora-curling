@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aurora Curling — Ember vs Frost</title>
+<meta name="description" content="A complete curling game under the northern lights: draw, guard, freeze and take out against a skip that plans every shot by simulation.">
 <style>
   html,body{margin:0;padding:0;background:#071522;height:100%;overflow:hidden;
     font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
   #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
     background:radial-gradient(1200px 700px at 50% 18%,#123a55 0%,#0a2438 45%,#050f1a 100%)}
-  canvas{display:block;border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(160,220,255,.18)}
+  canvas{display:block;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(160,220,255,.18)}
 </style>
 </head>
 <body>
