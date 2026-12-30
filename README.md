@@ -18,12 +18,18 @@ each per end, alternating deliveries with the hammer throwing last.
   as the stone slows, granite collisions with shockwave rings and screen
   shake, hog-line, back-line and free-guard-zone rules (guards are
   protected for the first five stones of an end)
-- 🧠 A skip that thinks: Frost builds a menu of candidate shots — draws,
-  centre and corner guards, freezes, hit-and-rolls, peels and takeouts at
-  two weights — simulates every one on a clone of the sheet, scores the
-  position each would leave (discounting early points it cannot yet
-  defend), and plays the best, with human execution error. It telegraphs
-  the shot while it reads the house
+- 🧠 A skip that thinks — three difficulties (keys 1/2/3, pick on the
+  title screen). Frost builds a menu of candidate shots — draws, centre
+  and corner guards, freezes, hit-and-rolls, peels and takeouts —
+  simulates every one on a clone of the sheet with the real physics,
+  scores the position each would leave (discounting early points it
+  cannot yet defend), and plays the best. **Champion** (the default) is
+  close to invincible: a tripled menu with both turns of curl, tap-backs
+  and raises, local refinement of angle/weight/spin around the best
+  lines, a one-ply lookahead that judges each finalist by the position
+  left after *your* best reply, and near-zero execution error. Casual
+  and Club keep the human error in, for a fair fight. Frost telegraphs
+  its shot while it reads the house
 - 🏠 Proper scoring — only the closest stone counts (gold-ringed), hammer
   passes to the team that didn't score
 - 🎨 A floodlit sheet under animated aurora: pebbled ice with aurora

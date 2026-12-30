@@ -40,6 +40,7 @@ const g = {
   aim: { ang: 0, spin: 0.5, power: 0, powerSpeed: 300, charging: 1, marks: null },
   message: '', hint: '', banner: null, shotInfo: null, countingIds: new Set(),
   paused: false, showHelp: false, aiTimer: 0, aiPlan: null, settleTimer: 0,
+  difficulty: 'champion',
   time: 0, shake: 0, snapshot: null, chargeSource: null,
 };
 g.aim.marks = {
@@ -89,10 +90,11 @@ function nextTurn() {
     g.hint = 'A/D curl · hold SPACE or mouse for weight · sweep with mouse/S while it slides';
   } else {
     g.state = 'aiWait'; g.aiTimer = 1.25;
-    g.aiPlan = planShot(g.stones, 'frost', g.left.frost, 0.85, {
+    const skill = { casual: 0.72, club: 0.85, champion: 0.995 }[g.difficulty];
+    g.aiPlan = planShot(g.stones, 'frost', g.left.frost, skill, {
       end: g.end, totalEnds: g.totalEnds,
       scoreDiff: g.score.frost - g.score.ember,
-      deliveredCount: g.deliveredCount,
+      deliveredCount: g.deliveredCount, oppLeft: g.left.ember,
     });
     g.message = lastStone ? 'Frost with the last stone…' : 'Frost is reading the house…';
     g.hint = '';
@@ -246,7 +248,16 @@ canvas.addEventListener('pointermove', e => { mouse = { ...mouse, ...toGame(e) }
 canvas.addEventListener('pointerdown', e => {
   initAudio(); mouse.down = true; mouse = { ...mouse, ...toGame(e) };
   try { canvas.setPointerCapture?.(e.pointerId); } catch { /* synthetic pointer */ }
-  if (g.state === 'title' || g.state === 'matchEnd') { resetMatch(); return; }
+  if (g.state === 'title' || g.state === 'matchEnd') {
+    const p = toGame(e);
+    const zones = [['casual', 372], ['club', 548], ['champion', 724]];
+    if (p.y > 574 && p.y < 622) {
+      for (const [name, x] of zones) {
+        if (p.x > x && p.x < x + 164) { g.difficulty = name; click(90, p.x); return; }
+      }
+    }
+    resetMatch(); return;
+  }
   startCharge('mouse');
 });
 window.addEventListener('pointerup', () => {
@@ -263,6 +274,9 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyP' && g.state !== 'title') g.paused = !g.paused;
   if (e.code === 'KeyH') g.showHelp = !g.showHelp;
   if (e.code === 'KeyR' && g.state !== 'title') resetMatch();
+  if (e.code === 'Digit1') g.difficulty = 'casual';
+  if (e.code === 'Digit2') g.difficulty = 'club';
+  if (e.code === 'Digit3') g.difficulty = 'champion';
   if (e.code === 'Space') startCharge('space');
 });
 window.addEventListener('keyup', e => {
@@ -376,7 +390,8 @@ function frostShouldSweep(st) {
   const sp = Math.hypot(st.vx, st.vy);
   if (sp < 55 || sp > 230 || st.x > g.aiPlan.tx - 18) return false;
   const restX = st.x + restDistance(sp) * (st.vx / sp);
-  return restX < g.aiPlan.tx - 22;
+  const margin = g.difficulty === 'champion' ? 7 : 22;
+  return restX < g.aiPlan.tx - margin;
 }
 
 // ---------- main loop ----------

@@ -836,7 +836,7 @@ function drawTitle(ctx, g, t) {
   drawStone(ctx, { id: 903, team: 'ember', x: 788, y: 424 + bob, angle: 1.1, trail: [] }, g, t, 2.1);
   // Play button.
   const pulse = 1 + Math.sin(t * 4) * 0.025;
-  ctx.save(); ctx.translate(620, 530); ctx.scale(pulse, pulse);
+  ctx.save(); ctx.translate(620, 508); ctx.scale(pulse, pulse);
   const btn = ctx.createLinearGradient(-190, 0, 190, 0);
   btn.addColorStop(0, '#ff7a3c'); btn.addColorStop(1, '#e84a2a');
   ctx.fillStyle = btn; roundRect(ctx, -196, -31, 392, 62, 31); ctx.fill();
@@ -844,10 +844,25 @@ function drawTitle(ctx, g, t) {
   ctx.fillStyle = '#fff'; ctx.font = `900 27px ${FONT}`;
   ctx.fillText('▶  CLICK or press ENTER', 0, 10);
   ctx.restore();
+  // Difficulty selector: Champion Frost is the default — near-invincible.
+  const levels = [
+    ['casual', '🌱 CASUAL', 372], ['club', '🎯 CLUB', 548], ['champion', '👑 CHAMPION', 724],
+  ];
+  ctx.font = `800 15px ${FONT}`; ctx.fillStyle = 'rgba(205,239,251,.85)';
+  ctx.fillText('FROST DIFFICULTY  (keys 1 / 2 / 3)', 620, 568);
+  for (const [name, label, x] of levels) {
+    const sel = g.difficulty === name;
+    pill(ctx, x, 578, 164, 40,
+      sel ? 'rgba(255,150,60,.92)' : 'rgba(8,32,52,.8)',
+      sel ? '#ffe9c9' : 'rgba(140,220,250,.5)');
+    ctx.fillStyle = sel ? '#fff' : '#cdeffb';
+    ctx.font = `900 17px ${FONT}`;
+    ctx.fillText(label, x + 82, 604);
+  }
   ctx.font = `600 18px ${FONT}`; ctx.fillStyle = '#cdeffb';
-  ctx.fillText('Mouse aims · A/D sets curl · hold & release SPACE (or mouse) for weight · hold mouse / S to sweep', 620, 658);
+  ctx.fillText('Mouse aims · A/D sets curl · hold & release SPACE (or mouse) for weight · hold mouse / S to sweep', 620, 652);
   ctx.font = `600 15px ${FONT}`; ctx.fillStyle = 'rgba(180,220,245,.75)';
-  ctx.fillText('H help · M mute · P pause · R restart', 620, 686);
+  ctx.fillText('H help · M mute · P pause · R restart · 1/2/3 difficulty', 620, 682);
 }
 
 function drawMatchEnd(ctx, g, t) {
@@ -880,10 +895,10 @@ function drawMatchEnd(ctx, g, t) {
 }
 
 function drawHelp(ctx) {
-  ctx.fillStyle = 'rgba(3,14,25,.88)'; roundRect(ctx, 280, 104, 720, 512, 20); ctx.fill();
+  ctx.fillStyle = 'rgba(3,14,25,.88)'; roundRect(ctx, 280, 72, 720, 576, 20); ctx.fill();
   ctx.strokeStyle = 'rgba(140,210,245,.55)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `900 34px ${FONT}`;
-  ctx.fillText('How to play', 336, 164);
+  ctx.fillText('How to play', 336, 132);
   ctx.font = `600 19px ${FONT}`; ctx.fillStyle = '#dff4ff';
   const rows = [
     '🎯  Mouse — aim the delivery line (the dots predict the curl)',
@@ -899,9 +914,13 @@ function drawHelp(ctx) {
     '⚠️  Stop short of the hog line untouched and the stone is',
     '      removed. Past the back line is out of play too.',
     '',
+    '👑  Difficulty: 1 Casual · 2 Club · 3 Champion (default).',
+    '      Champion Frost plans by simulation with lookahead —',
+    '      beat it and you have really earned it.',
+    '',
     'P pause · M mute · R restart · H close help',
   ];
-  rows.forEach((r, i) => ctx.fillText(r, 336, 210 + i * 29));
+  rows.forEach((r, i) => ctx.fillText(r, 336, 176 + i * 27));
 }
 
 function roundRect(ctx, x, y, w, h, r) {
