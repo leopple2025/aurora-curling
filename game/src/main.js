@@ -40,7 +40,7 @@ const g = {
   aim: { ang: 0, spin: 0.5, power: 0, powerSpeed: 300, charging: 1, marks: null },
   message: '', hint: '', banner: null, shotInfo: null, countingIds: new Set(),
   paused: false, showHelp: false, aiTimer: 0, aiPlan: null, settleTimer: 0,
-  difficulty: 'champion',
+  difficulty: 'champion', mode: 'match', challenge: null,
   time: 0, shake: 0, snapshot: null, chargeSource: null,
 };
 g.aim.marks = {
@@ -56,9 +56,131 @@ const inFreeGuardZone = s =>
   Math.hypot(s.x - SHEET.houseX, s.y - SHEET.houseY) > SHEET.houseR + SHEET.stoneR;
 
 function resetMatch() {
+  g.mode = 'match'; g.challenge = null;
   g.score = { ember: 0, frost: 0 }; g.endScores = []; g.end = 1;
   g.hammer = Math.random() < 0.5 ? 'ember' : 'frost';
   startEnd();
+}
+
+// ---------- trick-shot challenge: five set shots, 1000 points each ----------
+const CHALLENGES = [
+  {
+    name: '1 · BUTTON DRAW',
+    objective: 'Stop your stone inside the gold ring, dead on the button',
+    target: { x: SHEET.houseX, y: SHEET.houseY, r: 46, label: '★ TARGET' },
+    setup: () => [],
+  },
+  {
+    name: '2 · AROUND THE GUARD',
+    objective: 'Curl around the Frost guard — touch nothing — and finish in the house',
+    target: { x: SHEET.houseX, y: SHEET.houseY, r: 62, label: '★ FINISH HERE' },
+    setup: put => [put('frost', SHEET.hogX + 34, CENTRE_Y - 4, 0.7)],
+  },
+  {
+    name: '3 · THE TAKEOUT',
+    objective: 'Blast the marked Frost stone out of the house and stay in yourself',
+    target: null,
+    setup: put => [put('frost', SHEET.houseX, SHEET.houseY, 0.3)],
+    marked: 1,
+  },
+  {
+    name: '4 · THE FREEZE',
+    objective: 'Freeze tight against the Frost stone — finish in the gold ring',
+    target: { x: SHEET.houseX - 96, y: SHEET.houseY + 44, r: 42, label: '★ FREEZE HERE' },
+    setup: put => [put('frost', SHEET.houseX - 58, SHEET.houseY + 44, 1.9)],
+  },
+  {
+    name: '5 · DOUBLE TROUBLE',
+    objective: 'Remove BOTH marked Frost stones from the house with one shot',
+    target: null,
+    setup: put => [
+      put('frost', SHEET.houseX - 12, SHEET.houseY - 30, 0.5),
+      put('frost', SHEET.houseX + 26, SHEET.houseY + 34, 2.2),
+    ],
+    marked: 2,
+  },
+];
+
+function startChallenge() {
+  g.mode = 'challenge';
+  g.challenge = {
+    level: 0, score: 0, results: [], targetIds: [],
+    totalLevels: CHALLENGES.length,
+    names: CHALLENGES.map(c => c.name.replace(/^\d+ · /, '')),
+    def: CHALLENGES[0],
+  };
+  startChallengeLevel();
+}
+
+function startChallengeLevel() {
+  const ch = g.challenge;
+  ch.def = CHALLENGES[ch.level];
+  g.stones = []; g.particles = []; g.rings = []; g.countingIds = new Set();
+  const put = (team, x, y, angle) => {
+    const st = makeStone(team, x, y); st.angle = angle; g.stones.push(st); return st;
+  };
+  const preset = ch.def.setup(put);
+  ch.targetIds = preset.slice(0, ch.def.marked || 0).map(st => st.id);
+  g.left = { ember: 1, frost: 0 };
+  g.turn = 'ember'; g.deliveredCount = 0; g.aiPlan = null;
+  g.state = 'aim';
+  mouse = { ...mouse, x: SHEET.houseX, y: SHEET.houseY };
+  g.aim.ang = 0; g.aim.power = 0;
+  g.aim.powerSpeed = speedForDistance(SHEET.houseX - SHEET.hackX);
+  g.message = '';
+  g.hint = 'One stone · A/D curl · hold SPACE or mouse for weight · sweep to carry · T title';
+  banner(ch.def.name, ch.def.objective, '#ffc947', 2.0);
+  updateShotInfo();
+}
+
+// Score the shot that just settled, 0-1000, then move on.
+function evaluateChallenge(delivered) {
+  const ch = g.challenge, def = ch.def;
+  const dHouse = st => Math.hypot(st.x - SHEET.houseX, st.y - SHEET.houseY);
+  const inHouse = st => !st.out && dHouse(st) <= SHEET.houseR + SHEET.stoneR;
+  let pts = 0, verdict = '';
+  if (ch.level === 0 || ch.level === 3) {
+    const d = delivered.out ? 999
+      : Math.hypot(delivered.x - def.target.x, delivered.y - def.target.y);
+    pts = Math.max(0, Math.round(1000 - d * 8));
+    verdict = d <= 20 ? 'Dead on it! 🎯' : d <= def.target.r ? 'Inside the ring!'
+      : d <= 110 ? 'Close — a touch heavy or light' : 'Nowhere near — read the weight';
+  } else if (ch.level === 1) {
+    const d = delivered.out ? 999 : dHouse(delivered);
+    pts = Math.max(0, Math.round(700 - d * 4)) + (!g.touched && inHouse(delivered) ? 300 : 0);
+    verdict = !g.touched && d <= 46 ? 'Threaded it clean! 🧵'
+      : inHouse(delivered) ? 'In the house' : 'The guard wins this time';
+  } else if (ch.level === 2 || ch.level === 4) {
+    const marked = ch.targetIds.map(id => g.stones.find(st => st.id === id));
+    const removed = marked.filter(st => !inHouse(st)).length;
+    const each = ch.level === 2 ? 600 : 400;
+    pts = removed * each + (inHouse(delivered) ? (ch.level === 2 ? 400 : 200) : 0);
+    verdict = removed === marked.length && inHouse(delivered) ? 'Textbook! 💥'
+      : removed === marked.length ? 'Cleared — but you rolled out'
+      : removed > 0 ? 'One down…' : 'Still standing — hit it harder';
+  }
+  pts = Math.min(1000, pts);
+  ch.results[ch.level] = pts;
+  ch.score += pts;
+  if (pts >= 700) { chime(); confetti(SHEET.houseX, SHEET.houseY, 60); }
+  banner(`${pts} PTS`, verdict, pts >= 700 ? '#ffc947' : '#9fd8f2', 2.6);
+  g.message = `${def.name} — ${pts} points`;
+  g.hint = '';
+  g.state = 'challengePause'; g.settleTimer = 2.7;
+  updateShotInfo();
+}
+
+function afterChallengePause() {
+  const ch = g.challenge;
+  if (ch.level + 1 >= ch.totalLevels) {
+    g.state = 'challengeEnd';
+    g.message = ''; g.hint = '';
+    chime([523, 659, 784, 1046, 1318]);
+    confetti(640, 320, 140);
+  } else {
+    ch.level++;
+    startChallengeLevel();
+  }
 }
 
 function startEnd() {
@@ -113,7 +235,8 @@ function deliver(team, vx, vy, spin) {
   g.deliveredCount++;
   g.touched = false;
   g.state = 'sliding';
-  g.message = team === 'ember' ? 'Away she goes — sweep to carry it!' : g.message;
+  g.message = g.mode === 'challenge' ? 'Away she goes — sweep to carry it!'
+    : team === 'ember' ? 'Away she goes — sweep to carry it!' : g.message;
   g.hint = team === 'ember' ? 'Hold mouse or S to sweep 🧹' : '';
   thud(); whoosh(); setCharge(null);
   burst(SHEET.hackX + 16, CENTRE_Y, 10, ['#ffffff', '#bdefff']);
@@ -135,6 +258,7 @@ function applyFreeGuardRule(delivered) {
 }
 
 function updateShotInfo() {
+  if (g.mode === 'challenge') { g.shotInfo = null; g.countingIds = new Set(); return; }
   const live = g.stones.filter(s => !s.out);
   const d = s => Math.hypot(s.x - SHEET.houseX, s.y - SHEET.houseY);
   const inHouse = live.filter(s => d(s) <= SHEET.houseR + SHEET.stoneR);
@@ -248,16 +372,20 @@ canvas.addEventListener('pointermove', e => { mouse = { ...mouse, ...toGame(e) }
 canvas.addEventListener('pointerdown', e => {
   initAudio(); mouse.down = true; mouse = { ...mouse, ...toGame(e) };
   try { canvas.setPointerCapture?.(e.pointerId); } catch { /* synthetic pointer */ }
-  if (g.state === 'title' || g.state === 'matchEnd') {
+  if (g.state === 'title') {
     const p = toGame(e);
-    const zones = [['casual', 372], ['club', 548], ['champion', 724]];
-    if (p.y > 574 && p.y < 622) {
+    const zones = [['casual', 88], ['club', 224], ['champion', 360]];
+    if (p.y > 660 && p.y < 702) {
       for (const [name, x] of zones) {
-        if (p.x > x && p.x < x + 164) { g.difficulty = name; click(90, p.x); return; }
+        if (p.x > x && p.x < x + 128) { g.difficulty = name; click(90, p.x); return; }
       }
     }
+    if (p.x > 88 && p.x < 480 && p.y > 552 && p.y < 622) { startChallenge(); return; }
     resetMatch(); return;
   }
+  if (g.state === 'matchEnd') { resetMatch(); return; }
+  if (g.state === 'challengeEnd') { startChallenge(); return; }
+  if (g.state === 'challengePause') { afterChallengePause(); return; }
   startCharge('mouse');
 });
 window.addEventListener('pointerup', () => {
@@ -270,10 +398,20 @@ window.addEventListener('keydown', e => {
   if (e.repeat) return;
   keys.add(e.code);
   if (e.code === 'Enter' && (g.state === 'title' || g.state === 'matchEnd')) resetMatch();
-  if (e.code === 'KeyM') { setMuted(!isMuted()); g.hint = isMuted() ? 'muted 🔇' : 'sound on 🔊'; }
+  if (e.code === 'Enter' && g.state === 'challengeEnd') startChallenge();
+  if (e.code === 'Enter' && g.state === 'challengePause') afterChallengePause();
+  if (e.code === 'KeyC' && (g.state === 'title' || g.state === 'matchEnd' || g.state === 'challengeEnd')) startChallenge();
+  if (e.code === 'KeyM' && g.state === 'challengeEnd') resetMatch();
+  if (e.code === 'KeyT' && g.state !== 'title') {
+    g.state = 'title'; g.mode = 'match'; g.challenge = null;
+    g.stones = []; g.banner = null; g.message = ''; g.hint = '';
+  }
+  if (e.code === 'KeyM' && g.state !== 'challengeEnd') { setMuted(!isMuted()); g.hint = isMuted() ? 'muted 🔇' : 'sound on 🔊'; }
   if (e.code === 'KeyP' && g.state !== 'title') g.paused = !g.paused;
   if (e.code === 'KeyH') g.showHelp = !g.showHelp;
-  if (e.code === 'KeyR' && g.state !== 'title') resetMatch();
+  if (e.code === 'KeyR' && g.state !== 'title') {
+    if (g.mode === 'challenge') startChallenge(); else resetMatch();
+  }
   if (e.code === 'Digit1') g.difficulty = 'casual';
   if (e.code === 'Digit2') g.difficulty = 'club';
   if (e.code === 'Digit3') g.difficulty = 'champion';
@@ -302,11 +440,6 @@ function seedScene(name) {
   g.time = 2.35;
   if (name === 'title') {
     g.state = 'title'; g.score = { ember: 0, frost: 0 }; g.end = 1; g.endScores = [];
-    put('frost', SHEET.houseX - 30, SHEET.houseY - 36, 0.4);
-    put('ember', SHEET.houseX + 18, SHEET.houseY + 20, 1.2);
-    put('ember', SHEET.houseX - 84, SHEET.houseY + 62, 2.1);
-    put('frost', SHEET.houseX + 72, SHEET.houseY - 58, 2.8);
-    put('frost', SHEET.hogX + 36, CENTRE_Y - 24, 0.9);
     g.left = { ember: 8, frost: 8 };
   } else if (name === 'aim') {
     put('frost', SHEET.houseX - 26, SHEET.houseY - 40, 0.4);
@@ -314,6 +447,8 @@ function seedScene(name) {
     put('ember', SHEET.houseX - 72, SHEET.houseY + 68, 2.4);
     put('frost', SHEET.houseX + 78, SHEET.houseY - 64, 0.1);
     put('frost', SHEET.hogX + 34, CENTRE_Y - 30, 1.9);   // guard to curl around
+    put('ember', SHEET.hogX - 52, CENTRE_Y + 84, 0.6);   // corner guard
+    put('frost', SHEET.houseX - 118, SHEET.houseY + 96, 2.9);
     g.left = { ember: 6, frost: 6 };
     g.deliveredCount = 4;
     g.state = 'power'; g.aim.ang = -0.032; g.aim.spin = 0.72;
@@ -329,7 +464,7 @@ function seedScene(name) {
     put('frost', SHEET.hogX + 34, CENTRE_Y - 30, 1.9);   // guard
     const live = put('ember', 742, CENTRE_Y + 26, 0.8);
     live.vx = 205; live.vy = -16; live.spin = 0.7; live.moving = true;
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 19; i++) {
       live.trail.push({
         x: 742 - i * 20, y: CENTRE_Y + 26 + Math.sin(i * 0.2) * 8 - i * 0.55,
         swept: i < 24,
@@ -349,6 +484,40 @@ function seedScene(name) {
         x: 782 + (i * 37) % 46 - 12, y: CENTRE_Y + 26 + side * (34 + (i * 23) % 26),
         vx: 30, vy: side * 60, r: 1.4 + (i % 3) * 0.8,
         life: 0.5, maxLife: 0.6, color: '#9fd8f2', shape: 'circle',
+      });
+    }
+  } else if (name === 'challenge') {
+    // Level 5 mid-flight: the takeout stone sweeping toward the double.
+    g.mode = 'challenge';
+    const a = put('frost', SHEET.houseX - 12, SHEET.houseY - 30, 0.5);
+    const b = put('frost', SHEET.houseX + 26, SHEET.houseY + 34, 2.2);
+    put('ember', SHEET.houseX - 84, SHEET.houseY + 78, 1.4);
+    const live = put('ember', 716, CENTRE_Y - 12, 0.8);
+    live.vx = 252; live.vy = -6; live.spin = 0.55; live.moving = true;
+    for (let i = 0; i < 19; i++) {
+      live.trail.push({
+        x: 716 - i * 20, y: CENTRE_Y - 12 + Math.sin(i * 0.18) * 7 - i * 0.4,
+        swept: i < 24,
+      });
+    }
+    live.trail.reverse();
+    g.stones.delivered = live;
+    g.challenge = {
+      level: 4, score: 3210, results: [920, 840, 760, 690],
+      targetIds: [a.id, b.id], totalLevels: CHALLENGES.length,
+      names: CHALLENGES.map(c => c.name.replace(/^\d+ · /, '')),
+      def: CHALLENGES[4],
+    };
+    g.left = { ember: 0, frost: 0 };
+    g.state = 'sliding'; g.sweeping = true;
+    g.message = 'Away she goes — sweep to carry it!';
+    g.hint = 'Hold mouse or S to sweep 🧹';
+    for (let i = 0; i < 30; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      g.particles.push({
+        x: 756 + (i * 37) % 50 - 12, y: CENTRE_Y - 12 + side * (34 + (i * 23) % 26),
+        vx: 30, vy: side * 60, r: 1.4 + (i % 3) * 0.8,
+        life: 0.5, maxLife: 0.6, color: '#cfeffb', shape: 'circle',
       });
     }
   } else if (name === 'end') {
@@ -480,7 +649,9 @@ function frame(now) {
     setBeds(Math.min(1, sp / 360), g.sweeping ? 1 : 0);
     if (allStopped(g.stones)) {
       setBeds(0, 0); g.sweeping = false;
-      if (applyFreeGuardRule(delivered)) {
+      if (g.mode === 'challenge') {
+        evaluateChallenge(delivered);
+      } else if (applyFreeGuardRule(delivered)) {
         buzz();
         g.message = 'Free guard zone — guard restored, stone removed 🛡️';
         banner('FREE GUARD ZONE', 'Guards are protected for five stones', '#ffd94d', 1.8);
@@ -489,8 +660,10 @@ function frame(now) {
         g.message = 'Short of the hog line — stone removed ⚠️';
         banner('HOGGED!', 'It never crossed the hog line', '#ffd94d', 1.4);
       }
-      g.state = 'settle'; g.settleTimer = 0.85;
-      updateShotInfo();
+      if (g.mode !== 'challenge') {
+        g.state = 'settle'; g.settleTimer = 0.85;
+        updateShotInfo();
+      }
     }
   } else if (g.state === 'settle') {
     g.settleTimer -= dt;
@@ -501,6 +674,9 @@ function frame(now) {
       }
       nextTurn();
     }
+  } else if (g.state === 'challengePause') {
+    g.settleTimer -= dt;
+    if (g.settleTimer <= 0) afterChallengePause();
   } else if (g.state === 'endPause') {
     g.settleTimer -= dt;
     if (g.settleTimer <= 0) afterEndPause();

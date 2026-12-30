@@ -4,9 +4,12 @@
 [![rank](https://make.fun/badge/best-curling-game-20261228-2125/leopple2025/aurora-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 [![reward](https://make.fun/badge/best-curling-game-20261228-2125/leopple2025/aurora-curling/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 
-**Aurora Curling** — a complete top-down curling game under the northern lights.
-You skip EMBER (orange) against the CPU's FROST (blue) over 4 ends, 8 stones
-each per end, alternating deliveries with the hammer throwing last.
+**Aurora Curling** — a complete top-down curling game in a floodlit night
+arena under the northern lights. You skip EMBER (orange) against the CPU's
+FROST (blue) over 4 ends, 8 stones each per end, alternating deliveries with
+the hammer throwing last — or take the **Trick Shot Challenge**: five set
+shots (button draw, around the guard, the takeout, the freeze and the
+double) scored out of 5000, with gold target rings and marked stones.
 
 - 🎯 Mouse aims with a live curl prediction and resting ghost; A/D sets the
   curl, hold & release SPACE (or the mouse) for weight on a zoned meter
@@ -37,9 +40,17 @@ each per end, alternating deliveries with the hammer throwing last.
   an open draw finished a median of **1px** from the button
 - 🏠 Proper scoring — only the closest stone counts (gold-ringed), hammer
   passes to the team that didn't score
-- 🎨 A floodlit sheet under animated aurora: pebbled ice with aurora
-  reflections, bevelled granite, brush trails that melt away, glass
-  scoreboard with stones-remaining pips
+- ★ **Trick Shot Challenge** (title screen or key C) — five one-stone
+  skill shots with a glass scoreboard, per-shot points and a star-rated
+  results card; every level was verified beatable by grid-searching the
+  game's own physics
+- 🎨 A night-arena sheet: deep blue glossy ice with an in-ice aurora
+  emblem, team crests, distance ticks and skate scratches; aurora
+  reflections breathing on the surface, floodlight cones, falling snow,
+  a crowd in the dark stands and LED boards with gold trim. Stones are
+  bevelled granite discs with gooseneck handles, cast shadows and ice
+  reflections; deliveries leave a glowing light-ribbon trail, collisions
+  throw sparks and shockwave rings, and the UI is glass with gold accents
 - 🔊 Fully synthesized sound (granite clicks panned by impact, brush
   swish, delivery whoosh, charging tone, hog buzzer, chimes), no audio
   files, no network requests, no libraries
