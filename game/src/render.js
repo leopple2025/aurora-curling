@@ -51,6 +51,7 @@ export function drawScene(ctx, g, t) {
     if (g.mode === 'challenge') drawChallengeHud(ctx, g, t);
     else drawHud(ctx, g, t);
     drawBottomBar(ctx, g, t);
+    if (g.tutorial && g.mode === 'match') drawCoach(ctx, g, t);
   }
   if (g.banner && g.state !== 'title') drawBanner(ctx, g, t);
   if (g.state === 'title') drawTitle(ctx, g, t);
@@ -215,8 +216,8 @@ function sheetCanvas() {
 
   // Ice: deep blue at the edges, bright down the middle lane.
   const ice = ctx.createLinearGradient(x, y, x, y + h);
-  ice.addColorStop(0, '#214c6e'); ice.addColorStop(0.2, '#578fb4');
-  ice.addColorStop(0.5, '#a9d6ee'); ice.addColorStop(0.8, '#578fb4'); ice.addColorStop(1, '#1d4565');
+  ice.addColorStop(0, '#163d5c'); ice.addColorStop(0.2, '#3d719a');
+  ice.addColorStop(0.5, '#639cbd'); ice.addColorStop(0.8, '#3d719a'); ice.addColorStop(1, '#123653');
   ctx.fillStyle = ice; roundRect(ctx, x, y, w, h, 9); ctx.fill();
   ctx.save(); roundRect(ctx, x, y, w, h, 9); ctx.clip();
   const lane = ctx.createLinearGradient(x, 0, x + w, 0);
@@ -248,7 +249,7 @@ function sheetCanvas() {
   // Floodlight pools.
   for (const lx of [250, 640, 1030]) {
     const pool = ctx.createRadialGradient(lx, CENTRE_Y, 30, lx, CENTRE_Y, 350);
-    pool.addColorStop(0, 'rgba(255,255,255,.34)'); pool.addColorStop(1, 'rgba(255,255,255,0)');
+    pool.addColorStop(0, 'rgba(255,255,255,.2)'); pool.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = pool; ctx.fillRect(x, y, w, h);
   }
   for (const [vx, vy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
@@ -781,6 +782,25 @@ function drawRings(ctx, g) {
   ctx.globalAlpha = 1;
 }
 
+// First-stone coach: three big steps, shown only until your first delivery
+// settles, so a new player is playing — not reading — within seconds.
+function drawCoach(ctx, g, t) {
+  const step = g.state === 'power' ? 2 : g.state === 'sliding' ? 3 : 1;
+  const text = step === 1 ? 'STEP 1 · AIM with the mouse — the dots show the curl'
+    : step === 2 ? 'STEP 2 · RELEASE in the green HOUSE zone!'
+    : 'STEP 3 · HOLD mouse / S to SWEEP it home! 🧹';
+  ctx.font = `900 21px ${FONT}`;
+  const w = ctx.measureText(text).width + 92;
+  const bob = Math.sin(t * 5) * 2;
+  pill(ctx, 640 - w / 2, 114 + bob, w, 42, 'rgba(120,44,4,.94)', '#ffc947');
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+  ctx.fillText(text, 640 + 30, 142 + bob);
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath(); ctx.arc(640 - w / 2 + 22 + i * 17, 135 + bob, 6, 0, TAU);
+    ctx.fillStyle = i < step ? '#ffc947' : 'rgba(255,255,255,.35)'; ctx.fill();
+  }
+}
+
 // ---------- HUD ----------
 
 function pill(ctx, x, y, w, h, fill, stroke) {
@@ -834,7 +854,7 @@ function drawHud(ctx, g, t) {
 
   // Centre: end, hammer badge, per-end chips.
   ctx.textAlign = 'center'; ctx.fillStyle = '#eaf7ff'; ctx.font = `900 24px ${FONT}`;
-  ctx.fillText(`END ${g.end} / ${g.totalEnds}`, 640, 40);
+  ctx.fillText(`🏆 ${g.cup && g.cup.stage === 1 ? 'FINAL' : 'SEMIFINAL'} · END ${g.end}/${g.totalEnds}`, 640, 40);
   for (let i = 0; i < g.totalEnds; i++) {
     ctx.beginPath(); ctx.arc(640 + (i - (g.totalEnds - 1) / 2) * 18, 52, 4.6, 0, TAU);
     ctx.fillStyle = i < g.end - 1 ? '#7ee787' : i === g.end - 1 ? '#ffd94d' : 'rgba(150,190,220,.35)';
@@ -961,7 +981,8 @@ function glassPanel(ctx, x, y, w, h, r = 16) {
 
 function drawChallengeTarget(ctx, g, t) {
   const def = g.challenge.def;
-  if (!def || !def.target) return;
+  if (!def) return;
+  if (!def.target) { drawMarkedStones(ctx, g, t); return; }
   const { x, y, r, label } = def.target;
   const pulse = 1 + Math.sin(t * 4.5) * 0.05;
   ctx.save();
@@ -987,6 +1008,10 @@ function drawChallengeTarget(ctx, g, t) {
     ctx.fillStyle = '#ffe9a8'; ctx.textAlign = 'center';
     ctx.fillText(label, x, y - r - 22);
   }
+  drawMarkedStones(ctx, g, t);
+}
+
+function drawMarkedStones(ctx, g, t) {
   // Mark the stones that must be removed.
   for (const id of g.challenge.targetIds || []) {
     const st = g.stones.find(s => s.id === id && !s.out);
@@ -1139,7 +1164,7 @@ function drawTitle(ctx, g, t) {
   ctx.setLineDash([4, 14]); ctx.lineDashOffset = -t * 12; ctx.stroke(); ctx.setLineDash([]);
   drawStone(ctx, { id: 902, team: 'frost', x: 1146, y: 548 - bob, angle: -0.5, trail: [] }, g, t, 3.1);
   drawStone(ctx, { id: 903, team: 'ember', x: 742, y: 566 + bob, angle: 1.2, trail: [] }, g, t, 2.2);
-  drawStone(ctx, { id: 901, team: 'ember', x: 950, y: 368 + bob, angle: -0.42, trail: [] }, g, t, 5.4);
+  drawStone(ctx, { id: 901, team: 'ember', x: 950, y: 368 + bob, angle: -0.42, trail: [] }, g, t, 4.3);
 
   // Type block, left aligned, stacked huge.
   ctx.textAlign = 'left';
@@ -1155,12 +1180,21 @@ function drawTitle(ctx, g, t) {
   ctx.shadowBlur = 0;
   ctx.fillStyle = '#ffc947'; ctx.fillRect(88, 372, 210, 5);
   ctx.fillStyle = '#e6f5ff'; ctx.font = `700 22px ${FONT}`;
-  ctx.fillText('Draw, guard, freeze and take out against', 88, 412);
-  ctx.fillText('a skip that plans every shot by simulation.', 88, 442);
+  ctx.fillText('Win the Aurora Cup: beat Frost in the semifinal,', 88, 410);
+  ctx.fillText('then face the Champion skip in the final. 🏆', 88, 440);
+  // How to play in three chips — no manual needed.
+  [['① AIM', 'mouse'], ['② HOLD + RELEASE', 'weight'], ['③ SWEEP', 'mouse / S']].forEach(([a, b], i) => {
+    const x = 88 + i * 134;
+    pill(ctx, x, 452, 126, 40, 'rgba(8,32,52,.88)', 'rgba(255,201,71,.65)');
+    ctx.textAlign = 'center'; ctx.fillStyle = '#ffc947'; ctx.font = `900 14.5px ${FONT}`;
+    ctx.fillText(a, x + 63, 470);
+    ctx.fillStyle = '#cdeffb'; ctx.font = `700 12.5px ${FONT}`;
+    ctx.fillText(b, x + 63, 486);
+  });
 
   // Two big mode buttons.
   const pulse = 1 + Math.sin(t * 4) * 0.012;
-  ctx.save(); ctx.translate(88 + 196, 506); ctx.scale(pulse, pulse);
+  ctx.save(); ctx.translate(88 + 196, 528); ctx.scale(pulse, pulse);
   const btn = ctx.createLinearGradient(-196, 0, 196, 0);
   btn.addColorStop(0, '#ff8a3c'); btn.addColorStop(1, '#e83a1e');
   ctx.shadowColor = 'rgba(255,122,60,.65)'; ctx.shadowBlur = 26;
@@ -1168,9 +1202,9 @@ function drawTitle(ctx, g, t) {
   ctx.shadowBlur = 0;
   ctx.strokeStyle = 'rgba(255,233,200,.9)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#fff'; ctx.font = `900 27px ${FONT}`; ctx.textAlign = 'center';
-  ctx.fillText('▶  PLAY THE MATCH', 0, 2);
+  ctx.fillText('▶  PLAY THE CUP', 0, 2);
   ctx.font = `700 15px ${FONT}`; ctx.fillStyle = 'rgba(255,240,220,.92)';
-  ctx.fillText('4 ends · 8 stones each · hammer throws last', 0, 24);
+  ctx.fillText('Semifinal · 2 ends · you throw first', 0, 24);
   ctx.restore();
   glassPanel(ctx, 88, 556, 392, 62, 31);
   ctx.textAlign = 'center';
@@ -1195,7 +1229,7 @@ function drawTitle(ctx, g, t) {
   });
   ctx.textAlign = 'right';
   ctx.font = `600 15px ${FONT}`; ctx.fillStyle = 'rgba(205,239,251,.85)';
-  ctx.fillText('Mouse aims · A/D curl · hold & release for weight · sweep to carry', 1216, 678);
+  ctx.fillText('🏆 SEMIFINAL → FINAL → CHAMPION', 1216, 678);
   ctx.fillStyle = 'rgba(160,205,232,.65)'; ctx.font = `600 13.5px ${FONT}`;
   ctx.fillText('ENTER match · C challenge · H help · M mute', 1216, 700);
 }
@@ -1208,7 +1242,9 @@ function drawMatchEnd(ctx, g, t) {
   ctx.font = `900 80px ${FONT}`;
   ctx.fillStyle = won ? '#ff9a5c' : tied ? '#ffe9c9' : '#5fd2f2';
   ctx.shadowColor = 'rgba(80,220,255,.6)'; ctx.shadowBlur = 32;
-  ctx.fillText(won ? '🏆 EMBER WINS!' : tied ? '🤝 DEAD HEAT' : 'FROST TAKES IT', 620, 232);
+  const stage = g.cup ? g.cup.stage : 0;
+  ctx.fillText(won ? (stage === 1 ? '🏆 CUP CHAMPION!' : '🏆 SEMIFINAL WON!')
+    : tied ? '🤝 DEAD HEAT' : 'FROST TAKES IT', 620, 232);
   ctx.shadowBlur = 0;
   ctx.font = `900 62px ${FONT}`; ctx.fillStyle = '#fff';
   ctx.fillText(`${g.score.ember} — ${g.score.frost}`, 620, 316);
@@ -1225,7 +1261,9 @@ function drawMatchEnd(ctx, g, t) {
   const pulse = 0.78 + 0.22 * Math.sin(t * 4);
   ctx.globalAlpha = pulse;
   ctx.font = `900 27px ${FONT}`; ctx.fillStyle = '#ffd94d';
-  ctx.fillText('Press ENTER or click for a rematch', 620, 566);
+  ctx.fillText(won && stage === 0 ? 'Press ENTER — the FINAL vs CHAMPION Frost 👑'
+    : won ? 'Press ENTER — defend the Cup'
+    : `Press ENTER — retry the ${stage === 1 ? 'FINAL' : 'SEMIFINAL'}`, 620, 566);
   ctx.globalAlpha = 1;
 }
 
@@ -1249,7 +1287,9 @@ function drawHelp(ctx) {
     '⚠️  Stop short of the hog line untouched and the stone is',
     '      removed. Past the back line is out of play too.',
     '',
-    '👑  Difficulty: 1 Casual · 2 Club · 3 Champion (default).',
+    '🏆  Aurora Cup: 2-end semifinal, then a 3-end final',
+    '      against Champion Frost. Win to advance!',
+    '👑  Difficulty: 1 Casual · 2 Club (default) · 3 Champion.',
     '      Champion Frost plans by simulation with lookahead —',
     '      beat it and you have really earned it.',
     '',

@@ -40,7 +40,8 @@ const g = {
   aim: { ang: 0, spin: 0.5, power: 0, powerSpeed: 300, charging: 1, marks: null },
   message: '', hint: '', banner: null, shotInfo: null, countingIds: new Set(),
   paused: false, showHelp: false, aiTimer: 0, aiPlan: null, settleTimer: 0,
-  difficulty: 'champion', mode: 'match', challenge: null,
+  difficulty: 'club', mode: 'match', challenge: null,
+  cup: { stage: 0 }, tutorial: true,
   time: 0, shake: 0, snapshot: null, chargeSource: null,
 };
 g.aim.marks = {
@@ -55,11 +56,23 @@ const inFreeGuardZone = s =>
   !s.out && s.x > SHEET.hogX && s.x < SHEET.houseX &&
   Math.hypot(s.x - SHEET.houseX, s.y - SHEET.houseY) > SHEET.houseR + SHEET.stoneR;
 
-function resetMatch() {
+// Aurora Cup: a quick 2-end semifinal (you throw first, fair Club Frost by
+// default), then a 3-end final against Champion Frost. Win to advance.
+function resetMatch(stage = 0) {
   g.mode = 'match'; g.challenge = null;
+  g.cup = { stage };
+  g.totalEnds = stage === 0 ? 2 : 3;
+  if (stage === 1) g.difficulty = 'champion';
+  g.tutorial = stage === 0;
   g.score = { ember: 0, frost: 0 }; g.endScores = []; g.end = 1;
-  g.hammer = Math.random() < 0.5 ? 'ember' : 'frost';
+  g.hammer = 'frost'; // Ember delivers first — playing within a second.
   startEnd();
+}
+function nextCupMatch() {
+  const won = g.score.ember > g.score.frost;
+  if (won && g.cup.stage === 0) resetMatch(1);
+  else if (won && g.cup.stage === 1) { g.difficulty = 'club'; resetMatch(0); }
+  else resetMatch(g.cup.stage);
 }
 
 // ---------- trick-shot challenge: five set shots, 1000 points each ----------
@@ -102,7 +115,7 @@ const CHALLENGES = [
 ];
 
 function startChallenge() {
-  g.mode = 'challenge';
+  g.mode = 'challenge'; g.tutorial = false;
   g.challenge = {
     level: 0, score: 0, results: [], targetIds: [],
     totalLevels: CHALLENGES.length,
@@ -188,7 +201,7 @@ function startEnd() {
   g.left = { ember: STONES_PER_END, frost: STONES_PER_END };
   g.deliveredCount = 0;
   g.turn = g.hammer === 'ember' ? 'frost' : 'ember';
-  banner(`END ${g.end}`, `${TEAM[g.hammer].name} has the hammer 🔨`, TEAM[g.hammer].main);
+  banner(`END ${g.end}`, `${TEAM[g.hammer].name} has the hammer 🔨`, TEAM[g.hammer].main, 1.0);
   nextTurn();
 }
 
@@ -211,7 +224,7 @@ function nextTurn() {
       : 'Your delivery, Ember — aim with the mouse';
     g.hint = 'A/D curl · hold SPACE or mouse for weight · sweep with mouse/S while it slides';
   } else {
-    g.state = 'aiWait'; g.aiTimer = 1.25;
+    g.state = 'aiWait'; g.aiTimer = 0.85;
     const skill = { casual: 0.72, club: 0.85, champion: 0.995 }[g.difficulty];
     g.aiPlan = planShot(g.stones, 'frost', g.left.frost, skill, {
       end: g.end, totalEnds: g.totalEnds,
@@ -291,7 +304,7 @@ function endOfEnd() {
   } else {
     banner('BLANK END', 'Nobody scores — hammer stays put', '#9fd8f2', 2.2);
   }
-  g.state = 'endPause'; g.settleTimer = 2.7;
+  g.state = 'endPause'; g.settleTimer = 2.2;
   g.message = `Score — EMBER ${g.score.ember} : ${g.score.frost} FROST`;
   g.hint = '';
   updateShotInfo();
@@ -380,10 +393,10 @@ canvas.addEventListener('pointerdown', e => {
         if (p.x > x && p.x < x + 128) { g.difficulty = name; click(90, p.x); return; }
       }
     }
-    if (p.x > 88 && p.x < 480 && p.y > 552 && p.y < 622) { startChallenge(); return; }
-    resetMatch(); return;
+    if (p.x > 88 && p.x < 480 && p.y > 556 && p.y < 618) { startChallenge(); return; }
+    resetMatch(0); return;
   }
-  if (g.state === 'matchEnd') { resetMatch(); return; }
+  if (g.state === 'matchEnd') { nextCupMatch(); return; }
   if (g.state === 'challengeEnd') { startChallenge(); return; }
   if (g.state === 'challengePause') { afterChallengePause(); return; }
   startCharge('mouse');
@@ -397,11 +410,13 @@ window.addEventListener('keydown', e => {
   if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
-  if (e.code === 'Enter' && (g.state === 'title' || g.state === 'matchEnd')) resetMatch();
+  if (e.code === 'Enter' && g.state === 'title') resetMatch(0);
+  if (e.code === 'Enter' && g.state === 'matchEnd') nextCupMatch();
+  if (e.code === 'Space' && g.state === 'title') { resetMatch(0); return; }
   if (e.code === 'Enter' && g.state === 'challengeEnd') startChallenge();
   if (e.code === 'Enter' && g.state === 'challengePause') afterChallengePause();
   if (e.code === 'KeyC' && (g.state === 'title' || g.state === 'matchEnd' || g.state === 'challengeEnd')) startChallenge();
-  if (e.code === 'KeyM' && g.state === 'challengeEnd') resetMatch();
+  if (e.code === 'KeyM' && g.state === 'challengeEnd') resetMatch(0);
   if (e.code === 'KeyT' && g.state !== 'title') {
     g.state = 'title'; g.mode = 'match'; g.challenge = null;
     g.stones = []; g.banner = null; g.message = ''; g.hint = '';
@@ -410,7 +425,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyP' && g.state !== 'title') g.paused = !g.paused;
   if (e.code === 'KeyH') g.showHelp = !g.showHelp;
   if (e.code === 'KeyR' && g.state !== 'title') {
-    if (g.mode === 'challenge') startChallenge(); else resetMatch();
+    if (g.mode === 'challenge') startChallenge(); else resetMatch(g.cup.stage);
   }
   if (e.code === 'Digit1') g.difficulty = 'casual';
   if (e.code === 'Digit2') g.difficulty = 'club';
@@ -435,12 +450,13 @@ function seedScene(name) {
   const put = (team, x, y, angle) => {
     const st = makeStone(team, x, y); st.angle = angle; g.stones.push(st); return st;
   };
-  g.score = { ember: 3, frost: 2 }; g.end = 3; g.hammer = 'ember';
-  g.endScores = [{ team: 'ember', points: 3 }, { team: 'frost', points: 2 }];
+  g.score = { ember: 2, frost: 1 }; g.end = 2; g.totalEnds = 2; g.hammer = 'ember';
+  g.cup = { stage: 0 }; g.difficulty = 'club'; g.tutorial = false;
+  g.endScores = [{ team: 'ember', points: 2 }];
   g.time = 2.35;
   if (name === 'title') {
     g.state = 'title'; g.score = { ember: 0, frost: 0 }; g.end = 1; g.endScores = [];
-    g.left = { ember: 8, frost: 8 };
+    g.left = { ember: 8, frost: 8 }; g.tutorial = true;
   } else if (name === 'aim') {
     put('frost', SHEET.houseX - 26, SHEET.houseY - 40, 0.4);
     put('ember', SHEET.houseX + 34, SHEET.houseY + 16, 1.4);
@@ -450,7 +466,7 @@ function seedScene(name) {
     put('ember', SHEET.hogX - 52, CENTRE_Y + 84, 0.6);   // corner guard
     put('frost', SHEET.houseX - 118, SHEET.houseY + 96, 2.9);
     g.left = { ember: 6, frost: 6 };
-    g.deliveredCount = 4;
+    g.deliveredCount = 4; g.tutorial = true;
     g.state = 'power'; g.aim.ang = -0.032; g.aim.spin = 0.72;
     g.aim.power = g.aim.marks.button + 0.015;
     g.aim.powerSpeed = speedForPower(g.aim.power);
@@ -492,11 +508,11 @@ function seedScene(name) {
     const a = put('frost', SHEET.houseX - 12, SHEET.houseY - 30, 0.5);
     const b = put('frost', SHEET.houseX + 26, SHEET.houseY + 34, 2.2);
     put('ember', SHEET.houseX - 84, SHEET.houseY + 78, 1.4);
-    const live = put('ember', 716, CENTRE_Y - 12, 0.8);
+    const live = put('ember', 812, CENTRE_Y - 12, 0.8);
     live.vx = 252; live.vy = -6; live.spin = 0.55; live.moving = true;
     for (let i = 0; i < 19; i++) {
       live.trail.push({
-        x: 716 - i * 20, y: CENTRE_Y - 12 + Math.sin(i * 0.18) * 7 - i * 0.4,
+        x: 812 - i * 20, y: CENTRE_Y - 12 + Math.sin(i * 0.18) * 7 - i * 0.4,
         swept: i < 24,
       });
     }
@@ -515,7 +531,7 @@ function seedScene(name) {
     for (let i = 0; i < 30; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       g.particles.push({
-        x: 756 + (i * 37) % 50 - 12, y: CENTRE_Y - 12 + side * (34 + (i * 23) % 26),
+        x: 852 + (i * 37) % 50 - 12, y: CENTRE_Y - 12 + side * (34 + (i * 23) % 26),
         vx: 30, vy: side * 60, r: 1.4 + (i % 3) * 0.8,
         life: 0.5, maxLife: 0.6, color: '#cfeffb', shape: 'circle',
       });
@@ -534,11 +550,10 @@ function seedScene(name) {
     g.score = { ember: 5, frost: 2 };
     g.hammer = 'frost';
     g.endScores = [
-      { team: 'ember', points: 3 }, { team: 'frost', points: 2 },
-      { team: 'ember', points: 2 },
+      { team: 'ember', points: 3 }, { team: 'ember', points: 2 },
     ];
-    g.message = 'Score — EMBER 5 : 2 FROST';
-    banner('EMBER +2', 'End 3 to EMBER · hammer passes to FROST', TEAM.ember.main, 99);
+    g.message = 'SEMIFINAL WON — next: the FINAL vs CHAMPION Frost 👑';
+    banner('SEMIFINAL WON! 🏆', 'EMBER 5 : 2 FROST · ENTER for the FINAL', TEAM.ember.main, 99);
     g.banner.t = 0.6;
     // Frozen confetti over the house.
     const colors = ['#ff7a3c', '#35c4e8', '#ffd94d', '#7ee787', '#ffffff'];
@@ -649,6 +664,7 @@ function frame(now) {
     setBeds(Math.min(1, sp / 360), g.sweeping ? 1 : 0);
     if (allStopped(g.stones)) {
       setBeds(0, 0); g.sweeping = false;
+      if (delivered && delivered.team === 'ember') g.tutorial = false;
       if (g.mode === 'challenge') {
         evaluateChallenge(delivered);
       } else if (applyFreeGuardRule(delivered)) {
@@ -661,7 +677,7 @@ function frame(now) {
         banner('HOGGED!', 'It never crossed the hog line', '#ffd94d', 1.4);
       }
       if (g.mode !== 'challenge') {
-        g.state = 'settle'; g.settleTimer = 0.85;
+        g.state = 'settle'; g.settleTimer = 0.55;
         updateShotInfo();
       }
     }

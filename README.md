@@ -5,11 +5,15 @@
 [![reward](https://make.fun/badge/best-curling-game-20261228-2125/leopple2025/aurora-curling/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 
 **Aurora Curling** — a complete top-down curling game in a floodlit night
-arena under the northern lights. You skip EMBER (orange) against the CPU's
-FROST (blue) over 4 ends, 8 stones each per end, alternating deliveries with
-the hammer throwing last — or take the **Trick Shot Challenge**: five set
-shots (button draw, around the guard, the takeout, the freeze and the
-double) scored out of 5000, with gold target rings and marked stones.
+arena under the northern lights, built to be playing within seconds: click
+anywhere (or press SPACE) and you throw the first stone, with a three-step
+coach (aim → hold & release → sweep) over your first delivery. You skip
+EMBER (orange) against the CPU's FROST (blue) in the **Aurora Cup** — a
+quick 2-end semifinal, then a 3-end final against the Champion skip; win
+to advance, 8 stones each per end, hammer throwing last. Or take the
+**Trick Shot Challenge**: five set shots (button draw, around the guard,
+the takeout, the freeze and the double) scored out of 5000, with gold
+target rings and marked stones.
 
 - 🎯 Mouse aims with a live curl prediction and resting ghost; A/D sets the
   curl, hold & release SPACE (or the mouse) for weight on a zoned meter
@@ -22,7 +26,7 @@ double) scored out of 5000, with gold target rings and marked stones.
   shake, hog-line, back-line and free-guard-zone rules (guards are
   protected for the first five stones of an end)
 - 🧠 A skip that thinks — three difficulties (keys 1/2/3, pick on the
-  title screen). Frost builds a menu of candidate shots — draws, centre
+  title screen; Club is the fair default, Champion is the cup-final boss). Frost builds a menu of candidate shots — draws, centre
   and corner guards, freezes, hit-and-rolls, peels and takeouts —
   simulates every one on a clone of the sheet with the real physics,
   scores the position each would leave (discounting early points it
